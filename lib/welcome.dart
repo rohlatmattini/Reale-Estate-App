@@ -44,7 +44,7 @@ class Welcome1 extends State<Welcome> {
                   child: AnimatedTextKit(
                     animatedTexts: [
                       TyperAnimatedText(
-                        'Everything you’re looking for, in one app.'.tr,
+                        'Everything you’re looking for, in Tic Tak.'.tr,
                         textStyle: GoogleFonts.adamina(
                           textStyle: TextStyle(fontSize: 20, color: Colors.white),
                         ),

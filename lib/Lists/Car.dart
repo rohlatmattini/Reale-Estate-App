@@ -1,4 +1,5 @@
 class Car {
+
   Car({
     required this.id,
     required this.ownerId,
@@ -11,6 +12,8 @@ class Car {
     required this.status,
     required this.createdAt,
     required this.updatedAt,
+    required this.lat,
+    required this.lng,
 
   });
 
@@ -25,6 +28,8 @@ class Car {
   final String? status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final double lat;
+  final double lng;
 
   factory Car.fromJson(Map<String, dynamic> json){
     return Car(
@@ -39,7 +44,13 @@ class Car {
       status: json["status"],
       createdAt: DateTime.tryParse(json["created_at"] ?? ""),
       updatedAt: DateTime.tryParse(json["updated_at"] ?? ""),
+      lat: double.tryParse(json['lat']?.toString() ?? '0') ?? 33.5138, // دمشق كافتراضي
+      lng: double.tryParse(json['lng']?.toString() ?? '0') ?? 36.2765, // دمشق كافتراضي
     );
+
+
   }
+
+
 
 }

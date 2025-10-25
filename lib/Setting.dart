@@ -26,7 +26,7 @@ class Setting1 extends State<Setting> {
 
     return  Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.indigo,
+        backgroundColor:Colors.deepOrangeAccent.withOpacity(0.5),
         // actions: [
         //   IconButton(
         //       onPressed: (){
@@ -48,7 +48,7 @@ class Setting1 extends State<Setting> {
                   child: Card(
                     child: ListTile(
                         leading:
-                        Icon(Icons.dark_mode_rounded, color: Colors.indigo),
+                        Icon(Icons.dark_mode_rounded, color: Colors.deepOrangeAccent),
                         title: Text(
                           "Dark mode".tr,
                           style: TextStyle(
@@ -57,7 +57,9 @@ class Setting1 extends State<Setting> {
                         ),
                         trailing: Obx(()=>Switch(value:themecontroller.isDarkMode.value, onChanged:(state){
                           themecontroller.toggleTheme();
-                        }))
+                        },
+                           activeColor: Colors.deepOrangeAccent,
+                        ))
                     ),
                   ),
                 ),
@@ -75,7 +77,7 @@ class Setting1 extends State<Setting> {
                     child: ListTile(
                       leading: Icon(
                         Icons.language,
-                        color: Colors.indigo,
+                        color: Colors.deepOrangeAccent,
                       ),
                       title: Text(
                         "Language".tr,

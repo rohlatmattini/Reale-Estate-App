@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:real_estate/Landloard/Landloard_MapPage.dart';
 import '../MapPage.dart';
 import '../Token.dart';
 import 'dart:convert';
@@ -55,7 +57,7 @@ class _AddListingPageState extends State<AddListingPage> {
   Future<void> _openMapForAddress(BuildContext context) async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => MapPage()),
+      MaterialPageRoute(builder: (context) => LandloardMapPage()),
     );
 
     if (result != null && result['address'] != null) {
@@ -68,7 +70,7 @@ class _AddListingPageState extends State<AddListingPage> {
   Future<void> _openMapForCity(BuildContext context) async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => MapPage()),
+      MaterialPageRoute(builder: (context) => LandloardMapPage()),
     );
 
     if (result != null && result['address'] != null) {
@@ -138,8 +140,8 @@ class _AddListingPageState extends State<AddListingPage> {
 
     try {
       final url = isUpdate
-          ? 'http://10.0.2.2:8000/api/owner/vehicles/update/${widget.listingId}'
-          : 'http://10.0.2.2:8000/api/owner/vehicles/store';
+          ? '${Token.baseUrl1}/api/owner/vehicles/update/${widget.listingId}'
+          : '${Token.baseUrl1}/api/owner/vehicles/store';
 
       final request = http.MultipartRequest(
         isUpdate ? 'POST' : 'POST',
@@ -162,7 +164,6 @@ class _AddListingPageState extends State<AddListingPage> {
       if (mainImage != null) {
         request.files.add(
           await http.MultipartFile.fromPath('images[]', mainImage!.path),
-
         );
       }
 
@@ -212,8 +213,8 @@ class _AddListingPageState extends State<AddListingPage> {
 
     try {
       final url = isUpdate
-          ? 'http://10.0.2.2:8000/api/owner/properties/update/${widget.listingId}'
-          : 'http://10.0.2.2:8000/api/owner/properties/store';
+          ? '${Token.baseUrl1}/api/owner/properties/update/${widget.listingId}'
+          : '${Token.baseUrl1}/api/owner/properties/store';
 
       final request = http.MultipartRequest(
         isUpdate ? 'POST' : 'POST',
@@ -287,7 +288,7 @@ class _AddListingPageState extends State<AddListingPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isUpdating ? 'Update Listing' : 'Add New Listing'),
+        title: Text(widget.isUpdating ? 'Update Listing'.tr : 'Add New Listing'.tr),
         backgroundColor: Colors.blueGrey,
         actions: widget.isUpdating
             ? [
@@ -300,10 +301,8 @@ class _AddListingPageState extends State<AddListingPage> {
                   : _submitVehicle(true);
             },
           ),
-
         ]
             : null,
-
       ),
       body: Stack(
         children: [
@@ -315,16 +314,17 @@ class _AddListingPageState extends State<AddListingPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (!widget.isUpdating) ...[
-                    Text('Select Listing Type:',
+                    Text('Select Listing Type:'.tr,
                         style: TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     Row(
                       children: [
                         Expanded(
                           child: RadioListTile(
-                            title: Text('Car'),
+                            title: Text('Car'.tr),
                             value: 'Car',
                             groupValue: listingType,
+                            activeColor: Colors.deepOrangeAccent,
                             onChanged: (value) {
                               setState(() => listingType = value!);
                             },
@@ -332,9 +332,10 @@ class _AddListingPageState extends State<AddListingPage> {
                         ),
                         Expanded(
                           child: RadioListTile(
-                            title: Text('Property'),
+                            title: Text('Property'.tr),
                             value: 'Property',
                             groupValue: listingType,
+                            activeColor: Colors.deepOrangeAccent,
                             onChanged: (value) {
                               setState(() => listingType = value!);
                             },
@@ -344,7 +345,7 @@ class _AddListingPageState extends State<AddListingPage> {
                     ),
                     SizedBox(height: 16),
                   ],
-                  Text('Main Image:',
+                  Text('Main Image:'.tr,
                       style:
                       TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   SizedBox(height: 8),
@@ -367,17 +368,20 @@ class _AddListingPageState extends State<AddListingPage> {
                   ),
                   ElevatedButton.icon(
                     onPressed: pickMainImage,
-                    icon: Icon(Icons.upload),
-                    label: Text('Select Main Image'),
+                    icon: Icon(Icons.upload, color: Colors.deepOrangeAccent),
+                    label: Text('Select Main Image'.tr,
+                        style: TextStyle(color: Colors.deepOrangeAccent)),
                   ),
                   SizedBox(height: 16),
-                  Text('Additional Images:',
+                  Text('Additional Images:'.tr,
                       style:
                       TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   ElevatedButton.icon(
                     onPressed: pickAdditionalImages,
-                    icon: Icon(Icons.add_photo_alternate),
-                    label: Text('Pick Additional Images'),
+                    icon:
+                    Icon(Icons.add_photo_alternate, color: Colors.deepOrangeAccent),
+                    label: Text('Pick Additional Images'.tr,
+                        style: TextStyle(color: Colors.deepOrangeAccent)),
                   ),
                   if (additionalImages.isNotEmpty)
                     Wrap(
@@ -397,7 +401,7 @@ class _AddListingPageState extends State<AddListingPage> {
                     TextFormField(
                       controller: brandController,
                       decoration: InputDecoration(
-                        labelText: 'Brand',
+                        labelText: 'Brand'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -405,7 +409,7 @@ class _AddListingPageState extends State<AddListingPage> {
                     TextFormField(
                       controller: modelController,
                       decoration: InputDecoration(
-                        labelText: 'Model',
+                        labelText: 'Model'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -414,7 +418,7 @@ class _AddListingPageState extends State<AddListingPage> {
                       controller: yearController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: 'Year',
+                        labelText: 'Year'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -422,21 +426,20 @@ class _AddListingPageState extends State<AddListingPage> {
                     TextFormField(
                       controller: cityController,
                       decoration: InputDecoration(
-                        labelText: 'City',
+                        labelText: 'City'.tr,
                         border: OutlineInputBorder(),
                         suffixIcon: IconButton(
                             icon: Icon(Icons.location_on_rounded),
                             onPressed: () => _openMapForCity(context)),
                       ),
-                      readOnly: true,
-                      onTap: () => _openMapForCity(context),
+                      // تمت إزالة readOnly: true للسماح بالكتابة اليدوية
                     ),
                     SizedBox(height: 16),
                     TextFormField(
                       controller: priceController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: 'Price',
+                        labelText: 'Price'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -448,8 +451,8 @@ class _AddListingPageState extends State<AddListingPage> {
                         EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       ),
                       value: propertyType,
-                      hint: Text('Select Property Type'),
-                      items: ['Shop', 'Villa', 'Apartment']
+                      hint: Text('Select Property Type'.tr),
+                      items: ['Shop'.tr, 'Villa'.tr, 'Apartment'.tr]
                           .map((type) => DropdownMenuItem(
                         value: type.toLowerCase(),
                         child: Text(type),
@@ -465,7 +468,7 @@ class _AddListingPageState extends State<AddListingPage> {
                     TextFormField(
                       controller: titleController,
                       decoration: InputDecoration(
-                        labelText: 'Title',
+                        labelText: 'Title'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -473,7 +476,7 @@ class _AddListingPageState extends State<AddListingPage> {
                     TextFormField(
                       controller: locationController,
                       decoration: InputDecoration(
-                        labelText: 'City',
+                        labelText: 'City'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -481,22 +484,21 @@ class _AddListingPageState extends State<AddListingPage> {
                     TextFormField(
                       controller: addressController,
                       decoration: InputDecoration(
-                        labelText: 'Address',
+                        labelText: 'Address'.tr,
                         border: OutlineInputBorder(),
                         suffixIcon: IconButton(
                           icon: Icon(Icons.map),
                           onPressed: () => _openMapForAddress(context),
                         ),
                       ),
-                      readOnly: true,
-                      onTap: () => _openMapForAddress(context),
+                      // تمت إزالة readOnly: true للسماح بالكتابة اليدوية
                     ),
                     SizedBox(height: 16),
                     TextFormField(
                       controller: priceController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: 'Price',
+                        labelText: 'Price'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -506,8 +508,8 @@ class _AddListingPageState extends State<AddListingPage> {
                       minLines: 4,
                       maxLines: null,
                       decoration: InputDecoration(
-                        labelText: 'Description',
-                        hintText: 'Write an attractive description...',
+                        labelText: 'Description'.tr,
+                        hintText: 'Write an attractive description...'.tr,
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -528,7 +530,7 @@ class _AddListingPageState extends State<AddListingPage> {
                           ),
                         ),
                         child: Text(
-                          'Publish Listing',
+                          'Publish Listing'.tr,
                           style: TextStyle(fontSize: 16, color: Colors.white),
                         ),
                       ),

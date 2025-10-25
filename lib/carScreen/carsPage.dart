@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -6,10 +8,15 @@ import 'package:real_estate/Fvourite/DataController.dart';
 import 'package:real_estate/Fvourite/Favourit.dart';
 import 'package:real_estate/Theme/ThemeController.dart';
 import 'package:real_estate/Lists/Car.dart';
+import '../Fvourite/FavoriteService.dart';
+import '../Fvourite/favourit_Manager.dart';
+import '../Token.dart';
 import 'DetailCars.dart';
 import 'brand_list.dart';
+import 'package:http/http.dart' as http;
 
-class Cars_Page extends  StatefulWidget {
+
+class Cars_Page extends StatefulWidget {
   @override
   _Cars_Page_PageState createState() => _Cars_Page_PageState();
 }
@@ -17,6 +24,8 @@ class Cars_Page extends  StatefulWidget {
 class _Cars_Page_PageState extends State<Cars_Page> {
   final DataController dataController = Get.find();
   final ThemeController themeController = Get.find();
+  final FavoriteService favoriteService = FavoriteService();
+
   bool _isLoading = false;
 
   @override
@@ -61,9 +70,6 @@ class _Cars_Page_PageState extends State<Cars_Page> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-    //   backgroundColor: themeController.isDarkMode.value
-    // ? Colors.black38
-    //     : Colors.white,
       body: SafeArea(
         child: Column(
           children: [
@@ -71,7 +77,8 @@ class _Cars_Page_PageState extends State<Cars_Page> {
             BrandList(onBrandSelected: _onBrandSelected),
             Expanded(
               child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 23),
+                margin: const EdgeInsets.symmetric(
+                    vertical: 10, horizontal: 23),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -94,14 +101,18 @@ class _Cars_Page_PageState extends State<Cars_Page> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           RichText(
-            text:  TextSpan(
+            text: TextSpan(
               style: TextStyle(fontSize: 24, color: Colors.black87),
               children: [
-                TextSpan(text: 'Choose a Car'.tr, style: TextStyle(fontWeight: FontWeight.bold,
-                  color: themeController.isDarkMode.value
-                  ? Colors.white
-                  : Colors.black,)),
-                // TextSpan(text: ' a Car',style: TextStyle(fontWeight: FontWeight.bold)),
+                TextSpan(
+                    text: 'Choose a Car'.tr,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: themeController.isDarkMode.value
+                          ? Colors.white
+                          : Colors.black,
+                    )
+                ),
               ],
             ),
           ),
@@ -109,7 +120,7 @@ class _Cars_Page_PageState extends State<Cars_Page> {
             children: [
               IconButton(
                 icon: const Icon(Icons.favorite, color: Colors.red),
-                onPressed: () => Get.to(() => Favourite()),
+                onPressed: () => Get.to(() => FavouriteScreen()),
               ),
               IconButton(
                 icon: const Icon(Icons.search),
@@ -144,87 +155,97 @@ class _Cars_Page_PageState extends State<Cars_Page> {
 
   void _showSortOptions() {
     Get.bottomSheet(
-      Obx(() => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: Icon(Icons.price_change),
-            title: Text(
-              "Lowest Price".tr,
-              style: TextStyle(
-                color: themeController.isDarkMode.value
-                    ? Colors.white
-                    : Colors.black,
+      Obx(() =>
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(Icons.price_change),
+                title: Text(
+                  "Lowest Price".tr,
+                  style: TextStyle(
+                    color: themeController.isDarkMode.value
+                        ? Colors.white
+                        : Colors.black,
+                  ),
+                ),
+                onTap: () {
+                  dataController.sortCars(descending: false);
+                  Get.back();
+                },
               ),
-            ),
-            onTap: () {
-              dataController.sortCars(descending: false);
-              Get.back();
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.price_change),
-            title: Text(
-              "Highest Price".tr,
-              style: TextStyle(
-                color: themeController.isDarkMode.value
-                    ? Colors.white
-                    : Colors.black,
+              ListTile(
+                leading: Icon(Icons.price_change),
+                title: Text(
+                  "Highest Price".tr,
+                  style: TextStyle(
+                    color: themeController.isDarkMode.value
+                        ? Colors.white
+                        : Colors.black,
+                  ),
+                ),
+                onTap: () {
+                  dataController.sortCars(descending: true);
+                  Get.back();
+                },
               ),
-            ),
-            onTap: () {
-              dataController.sortCars(descending: true);
-              Get.back();
-            },
-          ),
-          ListTile(
-            leading: Icon(Icons.clear),
-            title: Text(
-              "Clear Filter".tr,
-              style: TextStyle(
-                color: themeController.isDarkMode.value
-                    ? Colors.white
-                    : Colors.black,
+              ListTile(
+                leading: Icon(Icons.clear),
+                title: Text(
+                  "Clear Filter".tr,
+                  style: TextStyle(
+                    color: themeController.isDarkMode.value
+                        ? Colors.white
+                        : Colors.black,
+                  ),
+                ),
+                onTap: () {
+                  dataController.resetCarsFilter();
+                  Get.back();
+                },
               ),
-            ),
-            onTap: () {
-              dataController.resetCarsFilter();
-              Get.back();
-            },
-          ),
-        ],
-      )),
+            ],
+          )),
       backgroundColor: themeController.isDarkMode.value
           ? Colors.grey[800]
           : Colors.white,
     );
   }
+
   void _onBrandSelected(int index) {
     if (index == 0) {
       dataController.resetCarsFilter();
     } else {
       String selectedBrand;
       switch (index) {
-        case 1: selectedBrand = "Ford"; break;
-        case 2: selectedBrand = "Mercedes"; break;
-        case 3: selectedBrand = "audi"; break;
-        default: selectedBrand = "";
+        case 1:
+          selectedBrand = "Ford";
+          break;
+        case 2:
+          selectedBrand = "Mercedes";
+          break;
+        case 3:
+          selectedBrand = "audi";
+          break;
+        default:
+          selectedBrand = "";
       }
       dataController.filterCarsByBrand(selectedBrand);
     }
   }
 
   Widget _buildCarsList() {
-    return Obx(() => RefreshIndicator(
-      onRefresh: () async => await dataController.getVehicles(),
-      child: ListView.builder(
-        itemCount: dataController.filteredCars.length,
-        itemBuilder: (context, index) {
-          final car = dataController.filteredCars[index];
-          return _buildCarCard(car, index);
-        },
-      ),
-    ));
+    return Obx(() =>
+        RefreshIndicator(
+          onRefresh: () async => await dataController.getVehicles(),
+          child: ListView.builder(
+            itemCount: dataController.filteredCars.length,
+            itemBuilder: (context, index) {
+              final car = dataController.filteredCars[index];
+              return _buildCarCard(car, index);
+            },
+          ),
+        ));
   }
 
   Widget _buildCarCard(Car car, int index) {
@@ -233,34 +254,8 @@ class _Cars_Page_PageState extends State<Cars_Page> {
       margin: const EdgeInsets.only(bottom: 20),
       child: Stack(
         children: [
-          Positioned(
-            top: 0,
-            right: 20,
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.grey[200],
-                border: Border.all(color: Colors.orange),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    spreadRadius: 0.5,
-                    blurRadius: 5,
-                  ),
-                ],
-              ),
-              child: Text(
-                car.status ?? 'N/A',
-                style: TextStyle(
-                  fontFamily: 'Alegreya',
-                  fontSize: 14,
-                  color: Colors.black54,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ),
+
+
           Positioned(
             top: 30,
             left: 0,
@@ -302,7 +297,7 @@ class _Cars_Page_PageState extends State<Cars_Page> {
                         ),
                         Text(
                           car.model!,
-                          style:  TextStyle(
+                          style: TextStyle(
                             color: themeController.isDarkMode.value
                                 ? Colors.white
                                 : Colors.black,
@@ -319,20 +314,23 @@ class _Cars_Page_PageState extends State<Cars_Page> {
                     children: [
                       RichText(
                         text: TextSpan(
-                          style:  TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             color: Colors.black87,
                             fontWeight: FontWeight.w500,
                           ),
                           children: [
-                            TextSpan(text: car.price, style: TextStyle(color: themeController.isDarkMode.value
-                            ? Colors.white
-                            : Colors.black)),
-                             TextSpan(
+                            TextSpan(text: car.price,
+                                style: TextStyle(
+                                    color: themeController.isDarkMode.value
+                                        ? Colors.white
+                                        : Colors.black)),
+                            TextSpan(
                               text: '/day'.tr,
-                              style: TextStyle(color: themeController.isDarkMode.value
-                                  ? Colors.white
-                                  : Colors.black),
+                              style: TextStyle(
+                                  color: themeController.isDarkMode.value
+                                      ? Colors.white
+                                      : Colors.black),
                             ),
                           ],
                         ),
@@ -341,17 +339,21 @@ class _Cars_Page_PageState extends State<Cars_Page> {
                         width: 130,
                         height: 50,
                         child: ElevatedButton(
-                          onPressed: () => Get.to(() => DetailCars(
-                            car: car,
-                            isFavorite: dataController.isCarFavorite(index),
-                            onFavoriteToggle: () => dataController.toggleCarFavorite(index),
-                          )),
-                          child:  Text(
+                          onPressed: () =>
+                              Get.to(() =>
+                                  DetailCars(
+                                    car: car,
+                                    isFavorite: dataController.isCarFavorite(
+                                        index),
+                                    onFavoriteToggle: () => favoriteService.toggleCarFavorite(index),
+
+                                  )),
+                          child: Text(
                             "Details".tr,
                             style: TextStyle(
                               fontWeight: FontWeight.w400,
                               fontSize: 18,
-                              color: Colors.black,
+                              color: Colors.deepOrangeAccent
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
@@ -384,21 +386,24 @@ class _Cars_Page_PageState extends State<Cars_Page> {
           Positioned(
             bottom: 35,
             left: 140,
-            child: Obx(() => GestureDetector(
-              onTap: () => dataController.toggleCarFavorite(index),
-              child: Icon(
-                dataController.isCarFavorite(index)
-                    ? Icons.favorite
-                    : Icons.favorite_border,
-                color: dataController.isCarFavorite(index)
-                    ? Colors.red
-                    : Colors.grey,
-                size: 28,
-              ),
-            )),
+            child: Obx(() {
+              final favoriteManager = FavoriteManager.instance;
+              final isFavorite = favoriteManager.isCarFavorite(car.id!);
+              return GestureDetector(
+                onTap: () async {
+                  await favoriteManager.toggleCarFavorite(car.id!, car);
+                },
+                child: Icon(
+                  isFavorite ? Icons.favorite : Icons.favorite_border,
+                  color: isFavorite ? Colors.red : Colors.grey,
+                  size: 28,
+                ),
+              );
+            }),
           ),
         ],
       ),
     );
   }
+
 }

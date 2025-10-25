@@ -3,11 +3,17 @@ import 'package:animate_do/animate_do.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 import 'package:real_estate/Theme/ThemeController.dart';
 import '../Fvourite/DataController.dart';
+import '../Fvourite/FavoriteService.dart';
+import '../Fvourite/favourit_Manager.dart';
+import '../InquiryPage.dart';
 import '../Lists/Car.dart';
+import '../MapPage.dart';
 import '../Star_Rating.dart';
 import '../Token.dart';
 import 'package:intl/intl.dart';
@@ -33,14 +39,80 @@ class _DetailCarsState extends State<DetailCars> {
   DateTime? _startDate;
   DateTime? _endDate;
   bool _isLoading = false; // Added loading state
-  late double value=0.0;
+  late double value = 0.0;
+  final DataController dataController = Get.find();
 
 
-  void updateRating( double rating) {
+  void _openMap() async {
+    LatLng? location;
+    bool hasValidCoordinates = false;
+
+    // التحقق من أن الإحداثيات ليست صفرية وليست null
+    if (widget.car.lat != null &&
+        widget.car.lng != null &&
+        widget.car.lat != 0.0 &&
+        widget.car.lng != 0.0) {
+      location = LatLng(widget.car.lat!, widget.car.lng!);
+      hasValidCoordinates = true;
+      print('Using valid coordinates: ${widget.car.lat}, ${widget.car.lng}');
+    } else if (widget.car.city != null && widget.car.city!.isNotEmpty) {
+      print('Coordinates are invalid (0.0, 0.0), using city name: ${widget.car
+          .city}');
+      location = await _getCoordinatesFromCity(widget.car.city!);
+    }
+
+    if (location != null) {
+      print('Opening map with location: $location');
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              MapPage(
+                initialLocation: location,
+                cityName: widget.car.city,
+                isSelectMode: false,
+              ),
+        ),
+      );
+    } else {
+      print('No valid location available');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Location not available'.tr)),
+      );
+    }
+  } // دالة مساعدة لتحويل اسم المدينة إلى إحداثيات
+
+  Future<LatLng?> _getCoordinatesFromCity(String cityName) async {
+    try {
+      print('Getting coordinates for city: $cityName');
+
+      // إضافة الدولة لتحسين دقة النتائج
+      String searchQuery = '$cityName, Syria';
+
+      List<Location> locations = await locationFromAddress(searchQuery);
+
+      if (locations.isNotEmpty) {
+        LatLng result = LatLng(
+            locations.first.latitude, locations.first.longitude);
+        print('Found coordinates for $cityName: $result');
+        return result;
+      } else {
+        print('No coordinates found for city: $cityName');
+        return null;
+      }
+    } catch (e) {
+      print('Error getting coordinates for $cityName: $e');
+      return null;
+    }
+  }
+
+
+  void updateRating(double rating) {
     setState(() {
       value = rating;
     });
   }
+
   @override
   void initState() {
     super.initState();
@@ -59,31 +131,155 @@ class _DetailCarsState extends State<DetailCars> {
     });
   }
 
-postRating() async{
-  final token = await Token.getToken();
-  var headers = {
-    'Accept': 'application/json',
-    'Authorization': 'bearer $token',
-    'Content-Type': 'application/json'
-  };
-  var request = http.Request('POST', Uri.parse('http://10.0.2.2:8000/api/renter/rate'));
-  request.body = json.encode({
-    "item_type": "vehicle",
-    "item_id": widget.car.id,
-    "rating": value.toString()
-  });
-  request.headers.addAll(headers);
 
-  http.StreamedResponse response = await request.send();
+  Future<bool> postfavourite() async {
+    try {
+      final token = await Token.getToken();
+      if (token == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Please login first'.tr)),
+        );
+        return false;
+      }
 
-  if (response.statusCode == 200) {
-    print(await response.stream.bytesToString());
+      var headers = {
+        'Accept': 'application/json',
+        'Authorization': 'bearer $token',
+        'Content-Type': 'application/json'
+      };
+
+      var request = http.Request(
+          'POST', Uri.parse('${Token.baseUrl1}/api/renter/favorit'));
+      request.body = json.encode({
+        "item_type": "vehicle",
+        "item_id": widget.car.id,
+      });
+      request.headers.addAll(headers);
+
+      http.StreamedResponse response = await request.send();
+
+      if (response.statusCode == 200) {
+        print(await response.stream.bytesToString());
+        return true;
+      } else {
+        print('Failed with status: ${response.statusCode} - ${response
+            .reasonPhrase}');
+        return false;
+      }
+    } catch (e) {
+      print('Error in postfavourite: $e');
+      return false;
+    }
   }
-  else {
-  print(response.reasonPhrase);
+
+
+  Future<bool> deletefavorite() async {
+    try {
+      final token = await Token.getToken();
+      if (token == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Please login first'.tr)),
+        );
+        return false;
+      }
+
+      var headers = {
+        'Accept': 'application/json',
+        'Authorization': 'bearer $token',
+      };
+
+      var favoritesRequest = http.Request(
+        'GET',
+        Uri.parse('${Token.baseUrl1}/api/renter/myfavorit'),
+      );
+      favoritesRequest.headers.addAll(headers);
+
+      http.StreamedResponse favoritesResponse = await favoritesRequest.send();
+
+      if (favoritesResponse.statusCode == 200) {
+        final favoritesData = json.decode(
+            await favoritesResponse.stream.bytesToString());
+
+        dynamic favoriteEntry;
+        if (favoritesData is List) {
+          favoriteEntry = favoritesData.firstWhere(
+                (fav) =>
+            fav['item_type'] == 'vehicle' && fav['item_id'] == widget.car.id,
+            orElse: () => null,
+          );
+        } else if (favoritesData['data'] is List) {
+          favoriteEntry = (favoritesData['data'] as List).firstWhere(
+                (fav) =>
+            fav['item_type'] == 'vehicle' && fav['item_id'] == widget.car.id,
+            orElse: () => null,
+          );
+        }
+
+        if (favoriteEntry == null) {
+          print('Favorite not found for this vehicle');
+          return false;
+        }
+
+        final favoriteId = favoriteEntry['id'];
+
+        var deleteRequest = http.Request(
+          'DELETE',
+          Uri.parse('${Token.baseUrl1}/api/renter/favorites/$favoriteId'),
+        );
+        deleteRequest.headers.addAll(headers);
+
+        http.StreamedResponse deleteResponse = await deleteRequest.send();
+
+        if (deleteResponse.statusCode == 200) {
+          print('Favorite deleted successfully');
+          return true;
+        } else {
+          print('Failed to delete favorite: ${deleteResponse
+              .statusCode} - ${deleteResponse.reasonPhrase}');
+          return false;
+        }
+      } else {
+        print('Failed to get favorites: ${favoritesResponse
+            .statusCode} - ${favoritesResponse.reasonPhrase}');
+        return false;
+      }
+    } catch (e) {
+      print('Error in deletefavorite: $e');
+      return false;
+    }
   }
 
-}
+  postRating() async {
+    final token = await Token.getToken();
+    var headers = {
+      'Accept': 'application/json',
+      'Authorization': 'bearer $token',
+      'Content-Type': 'application/json'
+    };
+    var request = http.Request(
+        'POST', Uri.parse('${Token.baseUrl1}/api/renter/rate'));
+    request.body = json.encode({
+      "item_type": "vehicle",
+      "item_id": widget.car.id,
+      "rating": value
+    });
+    request.headers.addAll(headers);
+
+    http.StreamedResponse response = await request.send();
+
+    if (response.statusCode == 200) {
+      print(await response.stream.bytesToString());
+
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Thank you for your rating!'.tr)),
+      );
+    }
+    else {
+      print(response.reasonPhrase);
+    }
+  }
+
   Future<double> getRate() async {
     final token = await Token.getToken();
     var headers = {
@@ -91,7 +287,9 @@ postRating() async{
       'Authorization': 'bearer $token',
     };
     var request = http.Request('GET',
-        Uri.parse('http://10.0.2.2:8000/api/renter/item-rate/vehicle/${widget.car.id}'));
+        Uri.parse(
+            '${Token.baseUrl1}/api/renter/item-rate/vehicle/${widget.car
+                .id}'));
 
     request.headers.addAll(headers);
 
@@ -105,102 +303,170 @@ postRating() async{
       return 0.0;
     }
   }
+  Future<Map<String, dynamic>?> checkBookedDates() async {
+    try {
+      final token = await Token.getToken();
+      if (token == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Please login first'.tr)),
+        );
+        return null;
+      }
 
+      var headers = {
+        'Accept': 'application/json',
+        'Authorization': 'bearer $token',
+        'Content-Type': 'application/json'
+      };
 
+      var request = http.Request('GET', Uri.parse('${Token.baseUrl1}/api/renter/date'));
+      request.body = json.encode({
+        "item_type": "vehicle",
+        "item_id": widget.car.id,
+      });
+      request.headers.addAll(headers);
 
+      http.StreamedResponse response = await request.send();
 
-
-  void _removeFromFavorites(Car caritem) {
-    _toggleFavorite();
-  }
-
-  void _toggleFavorite() {
-    setState(() {
-      _isFavorite = !_isFavorite;
-    });
-    widget.onFavoriteToggle();
-  }
-
-  Future<void> Book_Car() async {
-    final token = await Token.getToken();
-    if (token == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please login first'.tr)),
-      );
-      return;
+      if (response.statusCode == 200) {
+        final responseData = json.decode(await response.stream.bytesToString());
+        return responseData;
+      } else {
+        print('Failed to check dates: ${response.statusCode} - ${response.reasonPhrase}');
+        return null;
+      }
+    } catch (e) {
+      print('Error in checkBookedDates: $e');
+      return null;
     }
+  }
 
+  Future<Map<String, dynamic>?> createBooking() async {
+    try {
+      final token = await Token.getToken();
+      if (token == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Please login first'.tr)),
+        );
+        return null;
+      }
+
+      final DateFormat formatter = DateFormat('yyyy-MM-dd');
+      final String fromDateStr = formatter.format(_startDate!);
+      final String toDateStr = formatter.format(_endDate!);
+
+      var headers = {
+        'Accept': 'application/json',
+        'Authorization': 'bearer $token',
+        'Content-Type': 'application/json'
+      };
+
+      var request = http.Request('POST', Uri.parse('${Token.baseUrl1}/api/renter/Booking'));
+      request.body = json.encode({
+        "item_type": "vehicle",
+        "item_id": widget.car.id,
+        "from_date": fromDateStr,
+        "to_date": toDateStr
+      });
+      request.headers.addAll(headers);
+
+      http.StreamedResponse response = await request.send();
+
+      if (response.statusCode == 200) {
+        final responseData = json.decode(await response.stream.bytesToString());
+        return responseData;
+      } else {
+        print('Failed to create booking: ${response.statusCode} - ${response.reasonPhrase}');
+        return null;
+      }
+    } catch (e) {
+      print('Error in createBooking: $e');
+      return null;
+    }
+  }
+
+  bool hasDateConflict(List<dynamic> bookedPeriods, DateTime startDate, DateTime endDate) {
+    for (var period in bookedPeriods) {
+      if (period['status'] == 'approved') {
+        DateTime bookedStart = DateTime.parse(period['from_date']);
+        DateTime bookedEnd = DateTime.parse(period['to_date']);
+
+        if (startDate.isBefore(bookedEnd) && endDate.isAfter(bookedStart)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  void Book_Car() async {
     if (_startDate == null || _endDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please select both start and end dates'.tr)),
+        SnackBar(content: Text('Please select dates first'.tr)),
       );
       return;
     }
 
-    bool confirmBooking = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Confirm Booking'.tr),
-        content: Text('Are you sure you want to book ${widget.car.brand} from ${_startDate!.day}/${_startDate!.month}/${_startDate!.year} to ${_endDate!.day}/${_endDate!.month}/${_endDate!.year}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel'.tr),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('Confirm'.tr),
-          ),
-        ],
-      ),
-    );
+    if (_startDate!.isAfter(_endDate!)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Start date must be before end date'.tr)),
+      );
+      return;
+    }
 
-    if (confirmBooking != true) return;
+    if (_startDate!.isBefore(DateTime.now().subtract(Duration(days: 1)))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Start date cannot be in the past'.tr)),
+      );
+      return;
+    }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+    });
 
     try {
-      final response = await http.post(
-        Uri.parse('http://10.0.2.2:8000/api/renter/Booking'),
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          "item_type": "vehicle",
-          // "item_type": "vehicle" + "${widget.car.brand}",
-          "item_id": widget.car.id,
-          "from_date": _startDate!.toIso8601String().split('T')[0],
-          "to_date": _endDate!.toIso8601String().split('T')[0],
-        }),
-      );
+      final bookedDates = await checkBookedDates();
 
-      final responseData = json.decode(response.body);
-      print('Booking response: $responseData');
+      if (bookedDates != null && bookedDates['booked_periods'] != null) {
+        if (hasDateConflict(bookedDates['booked_periods'], _startDate!, _endDate!)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('This car is already booked for the selected dates'.tr)),
+          );
+          return;
+        }
+      }
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      final bookingResult = await createBooking();
+
+      if (bookingResult != null) {
+
+
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Booking request submitted successfully! Waiting for owner confirmation.'.tr)),
+          SnackBar(content: Text(bookingResult['message'] ?? 'Booking created successfully'.tr)),
         );
 
         await _showRatingDialog();
+
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to complete booking,The required period overlaps with another reservation.'.tr)),
+          SnackBar(content: Text('Failed to create booking'.tr)),
         );
-        final errorMessage = responseData['message'] ?? 'Failed to complete booking';
-        throw Exception(errorMessage);
       }
     } catch (e) {
-      print('Booking error: $e');
+      print('Error in Book_Car: $e');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error occurred: $e')),
+        SnackBar(content: Text('An error occurred'.tr)),
       );
     } finally {
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLoading = false;
+      });
     }
   }
+
+
+
 
   Future<void> _showRatingDialog() async {
     double ratingValue = 0.0;
@@ -215,13 +481,13 @@ postRating() async{
                 children: [
                   Icon(Icons.star, color: Colors.amber, size: 40),
                   SizedBox(height: 10),
-                  Text('Rate this car'.tr),
+                  Text('Rate this Car'.tr),
                 ],
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('How would you rate your experience?'.tr),
+                  Text('How would you rate this Car?'.tr),
                   SizedBox(height: 20),
                   RatingBar.builder(
                     initialRating: ratingValue,
@@ -232,7 +498,7 @@ postRating() async{
                     itemPadding: EdgeInsets.symmetric(horizontal: 4.0),
                     itemBuilder: (context, _) => Icon(
                       Icons.star,
-                      color: Colors.amber,
+                      color: Colors.deepOrangeAccent,
                     ),
                     onRatingUpdate: (rating) {
                       setState(() {
@@ -244,9 +510,12 @@ postRating() async{
               ),
               actions: [
                 TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text('Cancel'.tr),
+                ),
+                TextButton(
                   onPressed: () async {
                     updateRating(ratingValue);
-
                     await postRating();
 
                     Navigator.of(context).pop();
@@ -263,7 +532,6 @@ postRating() async{
       },
     );
   }
-
 
 
 
@@ -321,25 +589,55 @@ postRating() async{
                 margin: EdgeInsets.fromLTRB(20, 15, 0, 10),
                 padding: EdgeInsets.only(right: 15),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "Specifications".tr,
-                      style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
-                    ),
-                    IconButton(
-                      onPressed: () => _removeFromFavorites(widget.car),
-                      icon: Icon(
-                        _isFavorite ? Icons.favorite : Icons.favorite_border,
-                        color: _isFavorite ? Colors.red : Colors.grey,
-                        size: 28,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Specifications".tr,
+                        style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
                       ),
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white),
-                    ),
-                  ],
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => InquiryScreen(
+                                    itemType: "vehicle",
+                                    itemId: widget.car.id.toString(),
+                                    // itemName: "${widget.car.brand} ${widget.car.model}",
+                                    ownerId: widget.car.ownerId.toString(),
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: Icon(Icons.help_outline, size: 28),
+                            tooltip: 'إرسال استفسار'.tr,
+                          ),
+
+                          IconButton(
+                            onPressed: () async {
+                              final favoriteManager = FavoriteManager.instance;
+                              await favoriteManager.toggleCarFavorite(widget.car.id!, widget.car);
+                              setState(() {});
+                            },
+                            icon: Obx(() {
+                              final favoriteManager = FavoriteManager.instance;
+                              final isFavorite = favoriteManager.isCarFavorite(widget.car.id!);
+                              return Icon(
+                                isFavorite ? Icons.favorite : Icons.favorite_border,
+                                color: isFavorite ? Colors.red : Colors.grey,
+                                size: 28,
+                              );
+                            }),
+                            style: ElevatedButton.styleFrom(backgroundColor: Colors.white),
+                          ),                  ],
+                      ),
+
+                    ]
                 ),
+
               ),
               Container(
                 width: double.infinity,
@@ -425,27 +723,33 @@ postRating() async{
                     Text(
                       "Description".tr,
                       style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
+                      TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
                     ),
                     SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(Icons.location_pin, color: Colors.deepOrangeAccent),
-                        SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            widget.car.city!,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w400,
-                              color: themeController.isDarkMode.value
-                                  ? Colors.white
-                                  : Colors.black,
+
+                    GestureDetector(
+                      onTap: _openMap,
+                      child: Row(
+                        children: [
+                          Icon(Icons.location_pin, color: Colors.deepOrangeAccent),
+                          SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              widget.car.city!,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w400,
+                                color: themeController.isDarkMode.value
+                                    ? Colors.white
+                                    : Colors.black,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          Icon(Icons.map, size: 20, color: Colors.deepOrangeAccent),
+                        ],
+                      ),
                     ),
+
                     SizedBox(height: 15),
                     Row(
                       children: [
@@ -485,17 +789,17 @@ postRating() async{
                     onPressed: _isLoading ? null : Book_Car,
                     child: _isLoading
                         ? SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
                         :  Text(
-                            "Book Now".tr,
-                            style: TextStyle(color: Colors.white),
-                          ),
+                      "Book Now".tr,
+                      style: TextStyle(color: Colors.white),
+                    ),
                   ),
                 ),
               ),
@@ -508,6 +812,7 @@ postRating() async{
                       context: context,
                       firstDate: DateTime.now(),
                       lastDate: DateTime(2030),
+
                     );
                     if (picked != null) {
                       setState(() {
@@ -627,7 +932,7 @@ class _TopMenuAndShowcaseState extends State<TopMenuAndShowcase> {
     try {
       var request = http.Request(
         'GET',
-        Uri.parse('http://10.0.2.2:8000/api/renter/item-rate/vehicle/${widget.car.id}'),
+        Uri.parse('${Token.baseUrl1}/api/renter/item-rate/vehicle/${widget.car.id}'),
       );
       request.headers.addAll(headers);
 
@@ -756,7 +1061,7 @@ class _TopMenuAndShowcaseState extends State<TopMenuAndShowcase> {
                             FadeInUp(
                               child: Row(
                                 children: [
-                                  const Icon(Icons.star, color: Colors.orange),
+                                  const Icon(Icons.star, color:  Colors.deepOrangeAccent),
                                   const SizedBox(width: 4),
                                   Text(
                                     _carRating.toStringAsFixed(1),

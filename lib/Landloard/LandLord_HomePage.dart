@@ -130,7 +130,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
         'Authorization': 'Bearer $token',
       };
       var request = http.Request(
-          'GET', Uri.parse('http://10.0.2.2:8000/api/owner/properties/index'));
+          'GET', Uri.parse('${Token.baseUrl1}/api/owner/properties/index'));
 
       request.headers.addAll(headers);
 
@@ -164,7 +164,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
         'Authorization': 'Bearer $token'
       };
       var request = http.Request(
-          'GET', Uri.parse('http://10.0.2.2:8000/api/owner/vehicles/index'));
+          'GET', Uri.parse('${Token.baseUrl1}/api/owner/vehicles/index'));
 
       request.headers.addAll(headers);
 
@@ -211,7 +211,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
     imagePath = imagePath.replaceAll('storage/', '').replaceAll('storage\\', '');
     imagePath = imagePath.replaceAll(RegExp(r'^/'), '');
 
-    return 'http://10.0.2.2:8000/storage/$imagePath?token=$token';
+    return '${Token.baseUrl1}/storage/$imagePath?token=$token';
   }
 
   @override
@@ -222,13 +222,36 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
       );
     }
 
-    return DefaultTabController(
+    return  WillPopScope( // ← أضف هنا
+        onWillPop: () async {
+      final shouldExit = await showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('تأكيد الخروج'.tr),
+          content: Text('هل تريد الخروج من التطبيق؟'.tr),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text('إلغاء'.tr),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text('خروج'.tr),
+            ),
+          ],
+        ),
+      );
+      return shouldExit ?? false;
+    },
+    child: DefaultTabController(
       length: 2,
       child: Scaffold(
         drawer: LandlordDrawer(),
         appBar: AppBar(
-          title: Text('My Advertisements'),
+          title: Text('My Advertisements'.tr),
           bottom: TabBar(
+            indicatorColor: Colors.deepOrangeAccent, // أضف هذا السطر
+            labelColor: Colors.deepOrangeAccent,
             tabs: [
               Tab(text: 'العقارات'),
               Tab(text: 'السيارات'),
@@ -253,7 +276,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
                 onPressed: _clearSearch,
               )
                   : null,
-              hintText: 'Search...',
+              hintText: 'Search...'.tr,
               hintStyle: TextStyle(color: themeController.isDarkMode.value
                   ? Colors.white
                   : Colors.black,),
@@ -284,7 +307,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
         ),
       ),
     ),
-    );
+    ));
   }
 
   Widget _buildPropertiesTab() {
@@ -371,7 +394,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
                             ),
                           ),
                           Text(
-                            property.description,
+                            property.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 12),
@@ -382,7 +405,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: Colors.blue,
+                              color: Colors.deepOrangeAccent,
                             ),
                           ),
                         ],
@@ -491,7 +514,7 @@ class Landlord_Homepage1 extends State<Landlord_Homepage> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: Colors.blue,
+                              color: Colors.deepOrangeAccent,
                             ),
                           ),
                         ],

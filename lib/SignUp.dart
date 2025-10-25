@@ -43,14 +43,14 @@ class Signup1 extends State<Signup> {
       print("Sending data: type=$accountType");
 
       var response = await http.post(
-        Uri.parse('http://10.0.2.2:8000/api/register'),
+        Uri.parse('${Token.baseUrl1}/api/register'),
         headers: {
-          'Accept': 'application/json', // هذا السطر يحل المشكلة
+          'Accept': 'application/json',
           'Content-Type': 'application/json',
         },
-        body: json.encode({ // تأكد من تحويل البيانات إلى JSON
+        body: json.encode({
           'name': User_Name.text,
-          'mobile_number': phone.text,
+          'phone': phone.text,
           'email': email.text,
           'password': password.text,
           'type': accountType,

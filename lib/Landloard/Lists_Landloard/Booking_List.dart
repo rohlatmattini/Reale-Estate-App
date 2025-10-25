@@ -71,7 +71,6 @@ enum Status {
   ALL,
 }
 
-
 final statusValues = EnumValues({
   "pending": Status.PENDING,
   "approved": Status.APPROVED,
@@ -91,20 +90,24 @@ final itemTypeValues = EnumValues({
 class Renter {
   int id;
   String name;
+  String? phone;
 
   Renter({
     required this.id,
     required this.name,
+     this.phone,
   });
 
   factory Renter.fromJson(Map<String, dynamic> json) => Renter(
     id: json["id"],
     name: json["name"],
+    phone: json["phone"],
   );
 
   Map<String, dynamic> toJson() => {
     "id": id,
     "name": name,
+    "phone": phone  ?? 'not provided',
   };
 }
 

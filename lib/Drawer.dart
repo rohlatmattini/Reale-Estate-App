@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:real_estate/Fvourite/Favourit.dart';
 import 'package:real_estate/HomePage.dart';
+import 'package:real_estate/RenterNotification.dart';
 import 'package:real_estate/Token.dart';
 import 'package:real_estate/login.dart';
 import 'package:real_estate/welcome.dart';
@@ -17,8 +18,8 @@ import 'Fvourite/DataController.dart';
 import 'Fvourite/FavoritesRepository.dart';
 import 'Landloard/EditProfilePage.dart';
 import 'Lists/UserInfo.dart';
-import 'NotificationsPage.dart';
 import 'Setting.dart';
+import 'config/NotificationModel.dart';
 
 
 class MyDrawer extends StatefulWidget {
@@ -43,7 +44,7 @@ class MyDrawer1 extends State<MyDrawer> {
 
     try {
       final response = await http.get(
-        Uri.parse('http://10.0.2.2:8000/api/me'),
+        Uri.parse('${Token.baseUrl1}/api/me'),
         headers: {'Authorization': 'Bearer $token'},
       );
 
@@ -62,7 +63,7 @@ class MyDrawer1 extends State<MyDrawer> {
       var headers = {
         'Authorization': 'Bearer ${await Token.getToken()}'
       };
-      var request = http.Request('POST', Uri.parse('http://10.0.2.2:8000/api/logout'));
+      var request = http.Request('POST', Uri.parse('${Token.baseUrl1}/api/logout'));
       request.headers.addAll(headers);
 
       http.StreamedResponse response = await request.send();
@@ -73,10 +74,6 @@ class MyDrawer1 extends State<MyDrawer> {
         await Token.clearToken();
 
         SharedPreferences pref = await SharedPreferences.getInstance();
-        await pref.clear();
-        dataController.favoritePropertiesIndices.clear();
-        dataController.favoriteCarsIndices.clear();
-
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (context) => Welcome()),
@@ -110,7 +107,7 @@ class MyDrawer1 extends State<MyDrawer> {
                 Expanded(
                   child:Card(
                     child: ListTile(
-                      leading: Icon(Icons.person, color: Colors.indigo),
+                      leading: Icon(Icons.person, color: Colors.deepOrangeAccent),
                       title: Text(
                         userInfo?.name ?? "Loading...",
                         style: TextStyle(
@@ -126,7 +123,7 @@ class MyDrawer1 extends State<MyDrawer> {
                         ),
                       ),
                       trailing: IconButton(
-                        icon: Icon(Icons.edit, color: Colors.indigo),
+                        icon: Icon(Icons.edit, color:  Colors.deepOrangeAccent),
                         onPressed: userInfo == null
                             ? null
                             : () async {
@@ -157,7 +154,7 @@ class MyDrawer1 extends State<MyDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.home, color: Colors.indigo),
+                      leading: Icon(Icons.home, color: Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: () {
                           Navigator.of(context).pushAndRemoveUntil(
@@ -183,7 +180,7 @@ class MyDrawer1 extends State<MyDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.favorite_outlined, color: Colors.indigo),
+                      leading: Icon(Icons.favorite_outlined, color:Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: ()  {
                           // final favProperties = await FavoritesRepository()
@@ -191,7 +188,7 @@ class MyDrawer1 extends State<MyDrawer> {
                           // final favCars = await FavoritesRepository()
                           //     .getFavoriteCars(dataController.cars);
 
-                          Get.to(() => Favourite());
+                          Get.to(() => FavouriteScreen());
                         },
                         child: Text(
                           "favourite".tr,
@@ -212,7 +209,7 @@ class MyDrawer1 extends State<MyDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.notification_add, color: Colors.indigo),
+                      leading: Icon(Icons.notification_add, color: Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: ()  {
                           // final favProperties = await FavoritesRepository()
@@ -240,7 +237,7 @@ class MyDrawer1 extends State<MyDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.settings, color:Colors.indigo,),
+                      leading: Icon(Icons.settings, color:Colors.deepOrangeAccent,),
                       title: TextButton(
                         onPressed: () {
                           Navigator.of(context).push(
@@ -265,39 +262,14 @@ class MyDrawer1 extends State<MyDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.celebration,  color: Colors.indigo),
-                      title: TextButton(
-                        onPressed: () {
-                          // Navigator.of(context).push(
-                          //   MaterialPageRoute(builder: (context) => Public_event()),
-                          // );
-                        },
-                        child: Text(
-                          "Orders".tr,
-                          style: TextStyle(
-                              color: Theme.of(context).textTheme.bodyLarge!.color,
-                              fontSize: 15),
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              ],
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: Card(
-                    child: ListTile(
-                      tileColor: Colors.transparent,
-                      leading: Icon(Icons.logout_sharp,  color: Colors.indigo),
+                      leading: Icon(Icons.logout_sharp,  color: Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: () async {
                           await Post_Logout() ;
                         },
                         child: Text(
                             "Logout".tr,
-                            style: TextStyle(color: Colors.red, fontSize: 15),
+                            style: TextStyle(color:  Colors.deepOrangeAccent, fontSize: 15),
                         ),
                       ),
                     ),

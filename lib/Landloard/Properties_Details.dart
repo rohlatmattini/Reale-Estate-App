@@ -37,7 +37,7 @@ class _DetailsState extends State<Owner_DetailsProperty> {
     if (imagePath.startsWith('/')) {
       imagePath = imagePath.substring(1);
     }
-    return 'http://10.0.2.2:8000/$imagePath';
+    return '${Token.baseUrl1}/$imagePath';
   }
 
   void _showDeleteConfirmationDialog() {
@@ -76,7 +76,7 @@ class _DetailsState extends State<Owner_DetailsProperty> {
     }
     try {
       final response = await http.get(
-        Uri.parse('http://10.0.2.2:8000/api/owner/properties/show/${widget.id}'),
+        Uri.parse('${Token.baseUrl1}/api/owner/properties/show/${widget.id}'),
         headers: {
           'Accept': 'application/json',
           'Authorization': 'Bearer $token',
@@ -117,7 +117,7 @@ class _DetailsState extends State<Owner_DetailsProperty> {
     }
     try {
       final response = await http.delete(
-        Uri.parse('http://10.0.2.2:8000/api/owner/properties/destroy/${widget.id}'),
+        Uri.parse('${Token.baseUrl1}/api/owner/properties/destroy/${widget.id}'),
         headers: {
           'Accept': 'application/json',
           'Authorization': 'Bearer $token',

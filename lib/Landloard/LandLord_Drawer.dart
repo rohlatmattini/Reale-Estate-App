@@ -6,7 +6,10 @@ import 'package:real_estate/Fvourite/Favourit.dart';
 import 'package:real_estate/HomePage.dart';
 import 'package:real_estate/Landloard/AddListingPage.dart';
 import 'package:real_estate/Landloard/LandLord_HomePage.dart';
+import 'package:real_estate/Landloard/OwnerMessagesPage.dart';
+import 'package:real_estate/Landloard/OwnerNotificationsPage.dart';
 import 'package:real_estate/login.dart';
+import 'package:real_estate/welcome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:real_estate/Theme/ThemeController.dart';
 import '../Fvourite/DataController.dart';
@@ -40,7 +43,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
 
     try {
       final response = await http.get(
-        Uri.parse('http://10.0.2.2:8000/api/me'),
+        Uri.parse('${Token.baseUrl1}/api/me'),
         headers: {'Authorization': 'Bearer $token'},
       );
 
@@ -69,7 +72,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
       var headers = {
         'Authorization': 'Bearer $token'
       };
-      var request = http.Request('POST', Uri.parse('http://10.0.2.2:8000/api/logout'));
+      var request = http.Request('POST', Uri.parse('${Token.baseUrl1}/api/logout'));
       request.headers.addAll(headers);
 
       http.StreamedResponse response = await request.send();
@@ -90,7 +93,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
     final SharedPreferences pref = await SharedPreferences.getInstance();
     await pref.clear();
     await Token.clearToken();
-    Get.offAll(() => Login());
+    Get.offAll(() => Welcome());
   }
 
   final ThemeController themeController = Get.find();
@@ -111,7 +114,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
                 Expanded(
                   child: Card(
                     child: ListTile(
-                      leading: Icon(Icons.person, color: Colors.indigo),
+                      leading: Icon(Icons.person, color:  Colors.deepOrangeAccent),
                       title: Text(
                         userInfo?.name ?? "Loading...",
                         style: TextStyle(
@@ -127,7 +130,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
                         ),
                       ),
                       trailing: IconButton(
-                        icon: Icon(Icons.edit, color: Colors.indigo),
+                        icon: Icon(Icons.edit, color:  Colors.deepOrangeAccent),
                         onPressed: userInfo == null
                             ? null
                             : () async {
@@ -159,7 +162,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.home, color: Colors.indigo),
+                      leading: Icon(Icons.home, color: Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: () {
                           Navigator.of(context).pushAndRemoveUntil(
@@ -185,7 +188,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.settings, color: Colors.indigo),
+                      leading: Icon(Icons.add, color: Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: () {
                           Navigator.of(context).push(
@@ -210,7 +213,7 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.settings, color: Colors.indigo),
+                      leading: Icon(Icons.settings, color:Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: () {
                           Navigator.of(context).push(
@@ -239,9 +242,33 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
                     child: Card(
                       child: ListTile(
                         tileColor: Colors.transparent,
-                        leading: Icon(Icons.book, color: Colors.indigo),
+                        leading: Icon(Icons.book, color: Colors.deepOrangeAccent),
                         title: Text(
-                          "Booking",
+                          "Booking".tr,
+                          style: TextStyle(
+                              color: Theme.of(context).textTheme.bodyLarge!.color,
+                              fontSize: 15), textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: (){
+                     Navigator.of(context).push(MaterialPageRoute(builder:(context)=>OwnerMessagesPage()));
+                    },
+                    child: Card(
+                      child: ListTile(
+                        tileColor: Colors.transparent,
+                        leading: Icon(Icons.message, color: Colors.deepOrangeAccent),
+                        title: Text(
+                          "conversations".tr,
                           style: TextStyle(
                               color: Theme.of(context).textTheme.bodyLarge!.color,
                               fontSize: 15), textAlign: TextAlign.center,
@@ -255,15 +282,39 @@ class _LandlordDrawerState extends State<LandlordDrawer> {
             Row(
               children: [
                 Expanded(
+                  child: InkWell(
+                    onTap: (){
+                      Navigator.of(context).push(MaterialPageRoute(builder:(context)=>OwnerNotificationsPage()));
+                    },
+                    child: Card(
+                      child: ListTile(
+                        tileColor: Colors.transparent,
+                        leading: Icon(Icons.notification_add, color: Colors.deepOrangeAccent),
+                        title: Text(
+                          "notifications".tr,
+                          style: TextStyle(
+                              color: Theme.of(context).textTheme.bodyLarge!.color,
+                              fontSize: 15), textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            Row(
+              children: [
+                Expanded(
                   child: Card(
                     child: ListTile(
                       tileColor: Colors.transparent,
-                      leading: Icon(Icons.logout_sharp, color: Colors.indigo),
+                      leading: Icon(Icons.logout_sharp, color: Colors.deepOrangeAccent),
                       title: TextButton(
                         onPressed: _logout,
                         child: Text(
                           "Logout".tr,
-                          style: TextStyle(color: Colors.red, fontSize: 15),
+                          style: TextStyle(color:  Colors.deepOrangeAccent, fontSize: 15),
                         ),
                       ),
                     ),

@@ -38,10 +38,9 @@ class AuthService {
       final name = googleUser.displayName ?? "Google User";
       final password = googleDefaultPassword;
 
-      // محاولة تسجيل الدخول بالحساب
       final loginResponse = await http.post(
         Uri.parse(
-            'http://10.0.2.2:8000/api/login?email=$email&password=$password'),
+            '${Token.baseUrl1}/api/login?email=$email&password=$password'),
         headers: {'Accept': 'application/json'},
       );
 
@@ -76,7 +75,7 @@ class AuthService {
 
         // تسجيل حساب جديد
         final registerResponse = await http.post(
-          Uri.parse('http://10.0.2.2:8000/api/register'),
+          Uri.parse('${Token.baseUrl1}/api/register'),
           headers: {'Accept': 'application/json'},
           body: {
             'name': name,
@@ -89,10 +88,9 @@ class AuthService {
 
         if (registerResponse.statusCode == 200 ||
             registerResponse.statusCode == 201) {
-          // تسجيل الدخول بعد التسجيل
           final loginResponse = await http.post(
             Uri.parse(
-                'http://10.0.2.2:8000/api/login?email=$email&password=$password'),
+                '${Token.baseUrl1}/api/login?email=$email&password=$password'),
             headers: {'Accept': 'application/json'},
           );
 
@@ -140,256 +138,252 @@ class AuthService {
     await _auth.signOut();
   }
 
-// استبدال دالة signInWithGitHub بالكود التالي:
 
-  Future signInWithGitHub(BuildContext context) async {
-    try {
-      final clientId = 'Ov23li4hIVCsfYsuSYeh';
-      // استبدل com.example.real_estate بـ package name الفعلي لتطبيقك
-      final redirectUri = 'com.example.real_estate://auth';
-
-      // Generate a random state parameter for security
-      final state = Random.secure().nextInt(1 << 32).toString();
-
-      final result = await FlutterWebAuth.authenticate(
-        url: "https://github.com/login/oauth/authorize?client_id=$clientId&scope=read:user%20user:email&state=$state&redirect_uri=$redirectUri",
-        callbackUrlScheme: "com.example.real_estate", // نفس الاسم المستخدم في redirectUri
-      );
-
-      final uri = Uri.parse(result);
-      final code = uri.queryParameters['code'];
-      final returnedState = uri.queryParameters['state'];
-
-      // Verify state to prevent CSRF attacks
-      if (code == null || returnedState != state) {
-        throw Exception('Authentication failed: Invalid state or code');
-      }
-
-      // Exchange code for access token
-      final tokenResponse = await http.post(
-        Uri.parse('https://github.com/login/oauth/access_token'),
-        headers: {
-          'Accept': 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: json.encode({
-          'client_id': clientId,
-          'client_secret': 'YOUR_GITHUB_CLIENT_SECRET', // استبدل هذا بـ client secret الحقيقي
-          'code': code,
-          'redirect_uri': redirectUri,
-          'state': state,
-        }),
-      );
-
-      if (tokenResponse.statusCode == 200) {
-        final tokenData = json.decode(tokenResponse.body);
-        final accessToken = tokenData['access_token'];
-
-        if (accessToken == null) {
-          throw Exception('Failed to obtain access token');
-        }
-
-        // Get user info from GitHub
-        final userResponse = await http.get(
-          Uri.parse('https://api.github.com/user'),
-          headers: {
-            'Authorization': 'Bearer $accessToken',
-            'Accept': 'application/vnd.github.v3+json',
-          },
-        );
-
-        if (userResponse.statusCode == 200) {
-          final userData = json.decode(userResponse.body);
-          final emailResponse = await http.get(
-            Uri.parse('https://api.github.com/user/emails'),
-            headers: {
-              'Authorization': 'Bearer $accessToken',
-              'Accept': 'application/vnd.github.v3+json',
-            },
-          );
-
-          String email = '';
-          if (emailResponse.statusCode == 200) {
-            final emails = json.decode(emailResponse.body) as List;
-            final primaryEmail = emails.firstWhere(
-                  (email) => email['primary'] == true && email['verified'] == true,
-              orElse: () => emails.firstWhere(
-                    (email) => email['verified'] == true,
-                orElse: () => emails.isNotEmpty ? emails[0] : null,
-              ),
-            );
-            email = primaryEmail?['email'] ?? userData['email'] ?? '';
-          }
-
-          final name = userData['name'] ?? userData['login'] ?? 'GitHub User';
-          final password = githubDefaultPassword;
-
-          // Continue with your existing login/registration logic
-          final loginResponse = await http.post(
-            Uri.parse('http://10.0.2.2:8000/api/login?email=$email&password=$password'),
-            headers: {'Accept': 'application/json'},
-          );
-
-          if (loginResponse.statusCode == 200) {
-            final jsonResponse = json.decode(loginResponse.body);
-            final token = jsonResponse['token'];
-            await Token.storeToken(token);
-
-            final userInfo = await getUserInfo(token);
-            if (userInfo != null) {
-              SharedPreferences prefs = await SharedPreferences.getInstance();
-              await prefs.setString("email", email);
-              await prefs.setString("name", name);
-              await prefs.setString("photo", userData['avatar_url'] ?? "");
-
-              if (userInfo['type'] == 'owner') {
-                Navigator.pushReplacement(context,
-                    MaterialPageRoute(builder: (_) => Landlord_Homepage()));
-              } else {
-                Navigator.pushReplacement(
-                    context, MaterialPageRoute(builder: (_) => HomePage()));
-              }
-            }
-          } else {
-            final accountType = await showAccountTypeDialog(context);
-            if (accountType == null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text("يرجى اختيار نوع الحساب لإكمال التسجيل")),
-              );
-              return;
-            }
-
-            // تسجيل حساب جديد
-            final registerResponse = await http.post(
-              Uri.parse('http://10.0.2.2:8000/api/register'),
-              headers: {'Accept': 'application/json'},
-              body: {
-                'name': name,
-                'email': email,
-                'password': password,
-                'password_confirmation': password,
-                'type': accountType,
-              },
-            );
-
-            if (registerResponse.statusCode == 200 ||
-                registerResponse.statusCode == 201) {
-              // تسجيل الدخول بعد التسجيل
-              final loginResponse = await http.post(
-                Uri.parse('http://10.0.2.2:8000/api/login?email=$email&password=$password'),
-                headers: {'Accept': 'application/json'},
-              );
-
-              if (loginResponse.statusCode == 200) {
-                final jsonResponse = json.decode(loginResponse.body);
-                final token = jsonResponse['token'];
-                await Token.storeToken(token);
-                final storage = FlutterSecureStorage();
-                await storage.write(key: 'user_password_hash', value: password);
-
-                final userInfo = await getUserInfo(token);
-                if (userInfo != null) {
-                  SharedPreferences prefs = await SharedPreferences.getInstance();
-                  await prefs.setString("email", email);
-                  await prefs.setString("name", name);
-                  await prefs.setString("photo", userData['avatar_url'] ?? "");
-
-                  if (userInfo['type'] == 'owner') {
-                    Navigator.pushReplacement(context,
-                        MaterialPageRoute(builder: (_) => Landlord_Homepage()));
-                  } else {
-                    Navigator.pushReplacement(
-                        context, MaterialPageRoute(builder: (_) => HomePage()));
-                  }
-                }
-              }
-            } else {
-              print("فشل إنشاء الحساب: ${registerResponse.body}");
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text("فشل إنشاء الحساب بواسطة GitHub")),
-              );
-            }
-          }
-        } else {
-          throw Exception('Failed to fetch user data from GitHub');
-        }
-      } else {
-        throw Exception('Failed to exchange code for access token');
-      }
-    } catch (e) {
-      print('GitHub Sign-In Error: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("حدث خطأ أثناء تسجيل الدخول بـ GitHub")),
-      );
-    }
-  }
-// إضافة دالة لعرض حوار إدخال بيانات GitHub
-  Future<Map<String, String>?> showGitHubLoginDialog(
-      BuildContext context) async {
-    final emailController = TextEditingController();
-    final passwordController = TextEditingController();
-    final nameController = TextEditingController();
-
-    return showDialog<Map<String, String>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text("تسجيل الدخول باستخدام GitHub"),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: emailController,
-                  decoration: InputDecoration(
-                    labelText: "بريد GitHub الإلكتروني",
-                  ),
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                SizedBox(height: 10),
-                TextField(
-                  controller: passwordController,
-                  decoration: InputDecoration(
-                    labelText: "كلمة مرور GitHub",
-                  ),
-                  obscureText: true,
-                ),
-                SizedBox(height: 10),
-                TextField(
-                  controller: nameController,
-                  decoration: InputDecoration(
-                    labelText: "الاسم (اختياري)",
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text("إلغاء"),
-            ),
-            TextButton(
-              onPressed: () {
-                if (emailController.text.isNotEmpty &&
-                    passwordController.text.isNotEmpty) {
-                  Navigator.of(context).pop({
-                    'email': emailController.text,
-                    'password': passwordController.text,
-                    'name': nameController.text.isNotEmpty
-                        ? nameController.text
-                        : 'GitHub User',
-                  });
-                }
-              },
-              child: Text("تسجيل الدخول"),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  // Future signInWithGitHub(BuildContext context) async {
+  //   try {
+  //     final clientId = 'Ov23li4hIVCsfYsuSYeh';
+  //     // استبدل com.example.real_estate بـ package name الفعلي لتطبيقك
+  //     // final redirectUri = 'com.example.real_estate://auth';
+  //     final redirectUri =  'https://realestate-9f4d9.firebaseapp.com/__/auth/handler';
+  //     // Generate a random state parameter for security
+  //     final state = Random.secure().nextInt(1 << 32).toString();
+  //
+  //     final result = await FlutterWebAuth.authenticate(
+  //       url: "https://github.com/login/oauth/authorize?client_id=$clientId&scope=read:user%20user:email&state=$state&redirect_uri=$redirectUri",
+  //       callbackUrlScheme: "com.example.real_estate", // نفس الاسم المستخدم في redirectUri
+  //     );
+  //
+  //     final uri = Uri.parse(result);
+  //     final code = uri.queryParameters['code'];
+  //     final returnedState = uri.queryParameters['state'];
+  //
+  //     // Verify state to prevent CSRF attacks
+  //     if (code == null || returnedState != state) {
+  //       throw Exception('Authentication failed: Invalid state or code');
+  //     }
+  //
+  //     // Exchange code for access token
+  //     final tokenResponse = await http.post(
+  //       Uri.parse('https://github.com/login/oauth/access_token'),
+  //       headers: {
+  //         'Accept': 'application/json',
+  //         'Content-Type': 'application/json',
+  //       },
+  //       body: json.encode({
+  //         'client_id': clientId,
+  //         'client_secret': 'YOUR_GITHUB_CLIENT_SECRET', // استبدل هذا بـ client secret الحقيقي
+  //         'code': code,
+  //         'redirect_uri': redirectUri,
+  //         'state': state,
+  //       }),
+  //     );
+  //
+  //     if (tokenResponse.statusCode == 200) {
+  //       final tokenData = json.decode(tokenResponse.body);
+  //       final accessToken = tokenData['access_token'];
+  //
+  //       if (accessToken == null) {
+  //         throw Exception('Failed to obtain access token');
+  //       }
+  //
+  //       // Get user info from GitHub
+  //       final userResponse = await http.get(
+  //         Uri.parse('https://api.github.com/user'),
+  //         headers: {
+  //           'Authorization': 'Bearer $accessToken',
+  //           'Accept': 'application/vnd.github.v3+json',
+  //         },
+  //       );
+  //
+  //       if (userResponse.statusCode == 200) {
+  //         final userData = json.decode(userResponse.body);
+  //         final emailResponse = await http.get(
+  //           Uri.parse('https://api.github.com/user/emails'),
+  //           headers: {
+  //             'Authorization': 'Bearer $accessToken',
+  //             'Accept': 'application/vnd.github.v3+json',
+  //           },
+  //         );
+  //
+  //         String email = '';
+  //         if (emailResponse.statusCode == 200) {
+  //           final emails = json.decode(emailResponse.body) as List;
+  //           final primaryEmail = emails.firstWhere(
+  //                 (email) => email['primary'] == true && email['verified'] == true,
+  //             orElse: () => emails.firstWhere(
+  //                   (email) => email['verified'] == true,
+  //               orElse: () => emails.isNotEmpty ? emails[0] : null,
+  //             ),
+  //           );
+  //           email = primaryEmail?['email'] ?? userData['email'] ?? '';
+  //         }
+  //
+  //         final name = userData['name'] ?? userData['login'] ?? 'GitHub User';
+  //         final password = githubDefaultPassword;
+  //
+  //         // Continue with your existing login/registration logic
+  //         final loginResponse = await http.post(
+  //           Uri.parse('${Token.baseUrl1}/api/login?email=$email&password=$password'),
+  //           headers: {'Accept': 'application/json'},
+  //         );
+  //
+  //         if (loginResponse.statusCode == 200) {
+  //           final jsonResponse = json.decode(loginResponse.body);
+  //           final token = jsonResponse['token'];
+  //           await Token.storeToken(token);
+  //
+  //           final userInfo = await getUserInfo(token);
+  //           if (userInfo != null) {
+  //             SharedPreferences prefs = await SharedPreferences.getInstance();
+  //             await prefs.setString("email", email);
+  //             await prefs.setString("name", name);
+  //             await prefs.setString("photo", userData['avatar_url'] ?? "");
+  //
+  //             if (userInfo['type'] == 'owner') {
+  //               Get.offAll(() => Landlord_Homepage());
+  //             } else {
+  //               Get.offAll(() => HomePage());
+  //             }
+  //           }
+  //         } else {
+  //           final accountType = await showAccountTypeDialog(context);
+  //           if (accountType == null) {
+  //             ScaffoldMessenger.of(context).showSnackBar(
+  //               SnackBar(content: Text("يرجى اختيار نوع الحساب لإكمال التسجيل")),
+  //             );
+  //             return;
+  //           }
+  //
+  //           // تسجيل حساب جديد
+  //           final registerResponse = await http.post(
+  //             Uri.parse('${Token.baseUrl1}/api/register'),
+  //             headers: {'Accept': 'application/json'},
+  //             body: {
+  //               'name': name,
+  //               'email': email,
+  //               'password': password,
+  //               'password_confirmation': password,
+  //               'type': accountType,
+  //             },
+  //           );
+  //
+  //           if (registerResponse.statusCode == 200 ||
+  //               registerResponse.statusCode == 201) {
+  //             // تسجيل الدخول بعد التسجيل
+  //             final loginResponse = await http.post(
+  //               Uri.parse('${Token.baseUrl1}/api/login?email=$email&password=$password'),
+  //               headers: {'Accept': 'application/json'},
+  //             );
+  //
+  //             if (loginResponse.statusCode == 200) {
+  //               final jsonResponse = json.decode(loginResponse.body);
+  //               final token = jsonResponse['token'];
+  //               await Token.storeToken(token);
+  //               final storage = FlutterSecureStorage();
+  //               await storage.write(key: 'user_password_hash', value: password);
+  //
+  //               final userInfo = await getUserInfo(token);
+  //               if (userInfo != null) {
+  //                 SharedPreferences prefs = await SharedPreferences.getInstance();
+  //                 await prefs.setString("email", email);
+  //                 await prefs.setString("name", name);
+  //                 await prefs.setString("photo", userData['avatar_url'] ?? "");
+  //
+  //                 if (userInfo['type'] == 'owner') {
+  //                   Navigator.pushReplacement(context,
+  //                       MaterialPageRoute(builder: (_) => Landlord_Homepage()));
+  //                 } else {
+  //                   Navigator.pushReplacement(
+  //                       context, MaterialPageRoute(builder: (_) => HomePage()));
+  //                 }
+  //               }
+  //             }
+  //           } else {
+  //             print("فشل إنشاء الحساب: ${registerResponse.body}");
+  //             ScaffoldMessenger.of(context).showSnackBar(
+  //               SnackBar(content: Text("فشل إنشاء الحساب بواسطة GitHub")),
+  //             );
+  //           }
+  //         }
+  //       } else {
+  //         throw Exception('Failed to fetch user data from GitHub');
+  //       }
+  //     } else {
+  //       throw Exception('Failed to exchange code for access token');
+  //     }
+  //   } catch (e) {
+  //     print('GitHub Sign-In Error: $e');
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       SnackBar(content: Text("حدث خطأ أثناء تسجيل الدخول بـ GitHub")),
+  //     );
+  //   }
+  // }
+  // Future<Map<String, String>?> showGitHubLoginDialog(
+  //     BuildContext context) async {
+  //   final emailController = TextEditingController();
+  //   final passwordController = TextEditingController();
+  //   final nameController = TextEditingController();
+  //
+  //   return showDialog<Map<String, String>>(
+  //     context: context,
+  //     barrierDismissible: false,
+  //     builder: (BuildContext context) {
+  //       return AlertDialog(
+  //         title: Text("تسجيل الدخول باستخدام GitHub"),
+  //         content: SingleChildScrollView(
+  //           child: Column(
+  //             mainAxisSize: MainAxisSize.min,
+  //             children: [
+  //               TextField(
+  //                 controller: emailController,
+  //                 decoration: InputDecoration(
+  //                   labelText: "بريد GitHub الإلكتروني",
+  //                 ),
+  //                 keyboardType: TextInputType.emailAddress,
+  //               ),
+  //               SizedBox(height: 10),
+  //               TextField(
+  //                 controller: passwordController,
+  //                 decoration: InputDecoration(
+  //                   labelText: "كلمة مرور GitHub",
+  //                 ),
+  //                 obscureText: true,
+  //               ),
+  //               SizedBox(height: 10),
+  //               TextField(
+  //                 controller: nameController,
+  //                 decoration: InputDecoration(
+  //                   labelText: "الاسم (اختياري)",
+  //                 ),
+  //               ),
+  //             ],
+  //           ),
+  //         ),
+  //         actions: <Widget>[
+  //           TextButton(
+  //             onPressed: () => Navigator.of(context).pop(),
+  //             child: Text("إلغاء"),
+  //           ),
+  //           TextButton(
+  //             onPressed: () {
+  //               if (emailController.text.isNotEmpty &&
+  //                   passwordController.text.isNotEmpty) {
+  //                 Navigator.of(context).pop({
+  //                   'email': emailController.text,
+  //                   'password': passwordController.text,
+  //                   'name': nameController.text.isNotEmpty
+  //                       ? nameController.text
+  //                       : 'GitHub User',
+  //                 });
+  //               }
+  //             },
+  //             child: Text("تسجيل الدخول"),
+  //           ),
+  //         ],
+  //       );
+  //     },
+  //   );
+  // }
 
   Future<String?> showAccountTypeDialog(BuildContext context) async {
     return showDialog<String>(
@@ -417,7 +411,7 @@ class AuthService {
   Future<Map<String, dynamic>?> getUserInfo(String token) async {
     try {
       final response = await http.get(
-        Uri.parse('http://10.0.2.2:8000/api/me'),
+        Uri.parse('${Token.baseUrl1}/api/me'),
         headers: {
           'Authorization': 'Bearer $token',
           'Accept': 'application/json',
@@ -457,13 +451,12 @@ class Login1 extends State<Login> {
     try {
       final response = await http.post(
         Uri.parse(
-            'http://10.0.2.2:8000/api/login?email=${email.text}&password=${password.text}'),
+            '${Token.baseUrl1}/api/login?email=${email.text}&password=${password.text}'),
         headers: {'Accept': 'application/json'},
       );
 
       final jsonResponse = json.decode(response.body);
 
-      // إذا فيه خطأ بالبيانات من السيرفر
       if (response.statusCode != 200 || jsonResponse['token'] == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -477,10 +470,11 @@ class Login1 extends State<Login> {
         return;
       }
 
-      // تسجيل الدخول ناجح
       final token = jsonResponse['token'];
       await Token.storeToken(token);
+
       final storage = FlutterSecureStorage();
+
       await storage.write(key: 'user_password_hash', value: password.text);
 
       final userInfo = await AuthService().getUserInfo(token);
@@ -617,27 +611,24 @@ class Login1 extends State<Login> {
                     ),
                     Padding(
                       padding:
-                          const EdgeInsets.only(left: 80, top: 20, right: 80),
+                      const EdgeInsets.only(left: 122, top: 20, right: 80),
                       child: Row(
                         children: [
                           SizedBox(height: 20),
 
-                          // زر تسجيل الدخول باستخدام Google (أيقونة فقط وبألوان Google الأصلية)
                           ElevatedButton(
                             onPressed: () async {
                               GoogleSignInAccount? account =
-                                  await AuthService().signInWithGoogle(context);
+                              await AuthService().signInWithGoogle(context);
                               if (account != null) {
-                                // خزني البيانات المطلوبة هنا، مثلاً:
                                 SharedPreferences prefs =
-                                    await SharedPreferences.getInstance();
+                                await SharedPreferences.getInstance();
                                 await prefs.setString("email", account.email);
                                 await prefs.setString(
                                     "name", account.displayName ?? "");
                                 await prefs.setString(
                                     "photo", account.photoUrl ?? "");
 
-                                // تنقلي للصفحة التالية:
                                 Navigator.pushReplacement(
                                   context,
                                   MaterialPageRoute(builder: (_) => HomePage()),
@@ -645,6 +636,7 @@ class Login1 extends State<Login> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
+
                               backgroundColor: Colors.black45,
                               padding: EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 12),
@@ -654,31 +646,31 @@ class Login1 extends State<Login> {
                             child: FaIcon(
                               FontAwesomeIcons.google,
                               color: Colors.white,
+
                             ),
                           ),
 
                           SizedBox(width: 10),
 
-                          // زر تسجيل الدخول باستخدام Facebook (أيقونة فقط)
-                          ElevatedButton(
-                            onPressed: () async {
-                              UserCredential? userCredential =
-                                  await AuthService().signInWithGitHub(context);
-                              if (userCredential != null) {
-                                print(
-                                    'تم تسجيل الدخول! ${userCredential.user?.displayName}');
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.black45,
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(30)),
-                            ),
-                            child: FaIcon(FontAwesomeIcons.github,
-                                color: Colors.white),
-                          ),
+                          // ElevatedButton(
+                          //   onPressed: () async {
+                          //     UserCredential? userCredential =
+                          //     await AuthService().signInWithGitHub(context);
+                          //     if (userCredential != null) {
+                          //       print(
+                          //           'تم تسجيل الدخول! ${userCredential.user?.displayName}');
+                          //     }
+                          //   },
+                          //   style: ElevatedButton.styleFrom(
+                          //     backgroundColor: Colors.black45,
+                          //     padding: EdgeInsets.symmetric(
+                          //         horizontal: 12, vertical: 12),
+                          //     shape: RoundedRectangleBorder(
+                          //         borderRadius: BorderRadius.circular(30)),
+                          //   ),
+                          //   child: FaIcon(FontAwesomeIcons.github,
+                          //       color: Colors.white),
+                          // ),
                         ],
                       ),
                     ),
@@ -689,7 +681,7 @@ class Login1 extends State<Login> {
                           TextStyle(color: Colors.black54),
                         ),
                         backgroundColor:
-                            MaterialStateProperty.all(Colors.white),
+                        MaterialStateProperty.all(Colors.white),
                         padding: MaterialStateProperty.all(
                           EdgeInsets.symmetric(horizontal: 60, vertical: 15),
                         ),
@@ -710,15 +702,15 @@ class Login1 extends State<Login> {
                         child: Center(
                           child: _isLoading
                               ? CircularProgressIndicator(
-                                  color: Colors.black,
-                                )
+                            color: Colors.black,
+                          )
                               : Text(
-                                  'Login'.tr,
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 16,
-                                  ),
-                                ),
+                            'Login'.tr,
+                            style: TextStyle(
+                              color: Colors.black,
+                              fontSize: 16,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -828,9 +820,9 @@ class Login1 extends State<Login> {
                     color: Colors.white70,
                   ),
                 )
-                // style: TextStyle(
-                //     color: Theme.of(context).textTheme.bodyLarge!.color),
-                ),
+              // style: TextStyle(
+              //     color: Theme.of(context).textTheme.bodyLarge!.color),
+            ),
             SizedBox(
               height: 10,
             ),

@@ -34,19 +34,39 @@ class PropertyOwner {
   });
 
   factory PropertyOwner.fromJson(Map<String, dynamic> json) => PropertyOwner(
-    id: json["id"],
-    ownerId: json["owner_id"],
-    title: json["title"],
-    description: json["description"],
-    city: json["city"],
+    id: json["id"] ?? 0,
+    ownerId: json["owner_id"] ?? 0,
+    title: json["title"] ?? '',
+    description: json["description"] ?? '',
+    city: json["city"] ?? '',
     address: json["address"],
-    price: json["price"],
-    type: typeValues.map[json["type"]]!,
-    images: List<String>.from(json["images"].map((x) => x)),
-    status: statusValues.map[json["status"]]!,
-    createdAt: DateTime.parse(json["created_at"]),
-    updatedAt: DateTime.parse(json["updated_at"]),
+    price: json["price"]?.toString() ?? '0',
+    type: typeValues.map[json["type"]] ?? Type.APARTMENT,   // ← آمن
+    images: json["images"] != null
+        ? List<String>.from((json["images"] as List).map((x) => x.toString()))
+        : [],  // ← لو ما في صور نخليها فاضية
+    status: statusValues.map[json["status"]] ?? Status.PENDING, // ← آمن
+    createdAt: DateTime.tryParse(json["created_at"] ?? '') ?? DateTime.now(),
+    updatedAt: DateTime.tryParse(json["updated_at"] ?? '') ?? DateTime.now(),
   );
+
+  // factory PropertyOwner.fromJson(Map<String, dynamic> json) => PropertyOwner(
+  //   id: json["id"],
+  //   ownerId: json["owner_id"],
+  //   title: json["title"],
+  //   description: json["description"],
+  //   city: json["city"],
+  //   address: json["address"],
+  //   price: json["price"],
+  //   type: typeValues.map[json["type"]]!,
+  //   // images: List<String>.from(json["images"].map((x) => x)),
+  //   images: json["images"] != null && (json["images"] as List).isNotEmpty
+  //       ? List<String>.from(json["images"].map((x) => x))
+  //       : [],
+  //   status: statusValues.map[json["status"]]!,
+  //   createdAt: DateTime.parse(json["created_at"]),
+  //   updatedAt: DateTime.parse(json["updated_at"]),
+  // );
 
   Map<String, dynamic> toJson() => {
     "id": id,

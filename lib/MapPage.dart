@@ -1,10 +1,22 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geocoding/geocoding.dart';
 
 class MapPage extends StatefulWidget {
+  final LatLng? initialLocation;
+  final String? cityName;
+  final bool isSelectMode;
+
+  const MapPage({
+    Key? key,
+    this.initialLocation,
+    this.cityName,
+    this.isSelectMode = false,
+  }) : super(key: key);
+
   @override
   _MapPageState createState() => _MapPageState();
 }
@@ -14,26 +26,157 @@ class _MapPageState extends State<MapPage> {
   final MapController _mapController = MapController();
   List<Marker> _markers = [];
   LatLng? _selectedLocation;
-  String _selectedAddress = "لم يتم تحديد موقع";
+  String _selectedAddress = "Location not available".tr;
   bool _isLoading = false;
-
+  bool _mapReady = false;
+  bool _hasInvalidCoordinates = false;
 
   final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _markers.add(
-      Marker(
-        point: damascusCenter,
-        width: 80,
-        height: 80,
-        child: Icon(Icons.location_pin, color: Colors.red, size: 40),
-      ),
-    );
+    _initializeMap();
   }
 
+  void _initializeMap() async {
+    print('MapPage initialized with:');
+    print('- initialLocation: ${widget.initialLocation}');
+    print('- cityName: ${widget.cityName}');
+    print('- isSelectMode: ${widget.isSelectMode}');
+
+    // التحقق من الإحداثيات الصفرية
+    if (widget.initialLocation != null &&
+        widget.initialLocation!.latitude == 0.0 &&
+        widget.initialLocation!.longitude == 0.0) {
+
+      print('Invalid coordinates (0.0, 0.0) detected');
+      _hasInvalidCoordinates = true;
+
+      if (widget.cityName != null && widget.cityName!.isNotEmpty) {
+        setState(() => _isLoading = true);
+        await _getCoordinatesFromCity(widget.cityName!);
+      } else {
+        _setLocation(damascusCenter);
+        _selectedAddress = "Default location (Invalid coordinates)".tr;
+      }
+
+    } else if (widget.initialLocation != null) {
+
+      _setLocation(widget.initialLocation!);
+      _getAddressFromCoordinates(widget.initialLocation!);
+
+    } else if (widget.cityName != null && widget.cityName!.isNotEmpty) {
+
+      setState(() => _isLoading = true);
+      await _getCoordinatesFromCity(widget.cityName!);
+
+    } else {
+
+      _setLocation(damascusCenter);
+      _selectedAddress = "Default location (Damascus)".tr;
+
+    }
+  }
+
+  void _setLocation(LatLng location) {
+    setState(() {
+      _selectedLocation = location;
+      _markers = [
+        Marker(
+          point: location,
+          width: 60,
+          height: 60,
+          child: Icon(Icons.location_pin, color: Colors.red, size: 40),
+        ),
+      ];
+    });
+  }
+
+  Future<void> _getCoordinatesFromCity(String cityName) async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      List<Location> locations = await locationFromAddress(cityName);
+      if (locations.isNotEmpty) {
+        final location = locations.first;
+        _selectedLocation = LatLng(location.latitude, location.longitude);
+
+        setState(() {
+          _markers.add(
+            Marker(
+              point: _selectedLocation!,
+              width: 80,
+              height: 80,
+              child: Icon(Icons.location_pin, color: Colors.blue, size: 40),
+            ),
+          );
+        });
+
+        _getAddressFromCoordinates(_selectedLocation!);
+        _mapController.move(_selectedLocation!, 15.0);
+      }
+    } catch (e) {
+      setState(() {
+        _selectedAddress = "Failed to get location".tr;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _getAddressFromCoordinates(LatLng latLng) async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      List<Placemark> placemarks = await placemarkFromCoordinates(
+        latLng.latitude,
+        latLng.longitude,
+      ).timeout(Duration(seconds: 10));
+
+      if (placemarks.isNotEmpty) {
+        setState(() {
+          _selectedAddress = _formatAddress(placemarks.first);
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _selectedAddress = "Failed to get address".tr;
+        _isLoading = false;
+      });
+    }
+  }
+
+  String _formatAddress(Placemark placemark) {
+    List<String> parts = [];
+
+    if (placemark.street?.isNotEmpty ?? false) {
+      parts.add("${placemark.street}");
+    }
+    if (placemark.subLocality?.isNotEmpty ?? false) {
+      parts.add("${placemark.subLocality}");
+    }
+    if (placemark.locality?.isNotEmpty ?? false) {
+      parts.add("${placemark.locality}");
+    }
+    if (placemark.administrativeArea?.isNotEmpty ?? false) {
+      parts.add("${placemark.administrativeArea}");
+    }
+    if (placemark.country?.isNotEmpty ?? false) {
+      parts.add("${placemark.country}");
+    }
+
+    return parts.isNotEmpty ? parts.join(", ") : "Address not available".tr;
+  }
+
+  // هذه الدوال للوضع الاختياري فقط (للمالك)
   Future<void> _handleTap(LatLng latLng) async {
+    if (!widget.isSelectMode) return;
+
     setState(() {
       _isLoading = true;
       _selectedLocation = latLng;
@@ -44,12 +187,6 @@ class _MapPageState extends State<MapPage> {
           height: 80,
           child: Icon(Icons.location_pin, color: Colors.blue, size: 40),
         ),
-        Marker(
-          point: damascusCenter,
-          width: 80,
-          height: 80,
-          child: Icon(Icons.location_pin, color: Colors.red, size: 40),
-        ),
       ];
     });
 
@@ -59,34 +196,23 @@ class _MapPageState extends State<MapPage> {
         latLng.longitude,
       ).timeout(Duration(seconds: 10));
 
-      if (placemarks.isEmpty) {
-        throw Exception("لا توجد بيانات عنوان لهذا الموقع");
+      if (placemarks.isNotEmpty) {
+        setState(() {
+          _selectedAddress = _formatAddress(placemarks.first);
+          _isLoading = false;
+        });
       }
-
-      String address = _formatArabicAddress(placemarks.first);
-
-      setState(() {
-        _selectedAddress = address;
-        _isLoading = false;
-      });
-
-      _showLocationDialog(latLng, address);
     } catch (e) {
       setState(() {
+        _selectedAddress = "Failed to get address".tr;
         _isLoading = false;
-        _selectedAddress =
-        "تعذر جلب العنوان - الإحداثيات: ${latLng.latitude.toStringAsFixed(4)}, ${latLng.longitude.toStringAsFixed(4)}";
       });
-
-      _showLocationDialog(latLng, _selectedAddress);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("حدث خطأ أثناء جلب العنوان: ${e.toString()}")),
-      );
     }
   }
 
   Future<void> _searchLocation() async {
+    if (!widget.isSelectMode) return;
+
     String query = _searchController.text.trim();
     if (query.isEmpty) return;
 
@@ -103,12 +229,12 @@ class _MapPageState extends State<MapPage> {
         _mapController.move(latLng, 15.0);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('لم يتم العثور على الموقع')),
+          SnackBar(content: Text('Location not found'.tr)),
         );
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('فشل في البحث: $e')),
+        SnackBar(content: Text('Search failed: $e')),
       );
     } finally {
       setState(() {
@@ -117,72 +243,13 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  String _formatArabicAddress(Placemark placemark) {
-    String street = placemark.street ?? "";
-    String subLocality = placemark.subLocality ?? "";
-    String locality = placemark.locality ?? "";
-    String adminArea = placemark.administrativeArea ?? "";
-    String country = placemark.country ?? "";
-
-    List<String> parts = [];
-
-    if (street.isNotEmpty) parts.add("الشارع: $street");
-    if (subLocality.isNotEmpty) parts.add("الحي: $subLocality");
-    if (locality.isNotEmpty) parts.add("المدينة: $locality");
-    if (adminArea.isNotEmpty) parts.add("المنطقة: $adminArea");
-    if (country.isNotEmpty) parts.add("الدولة: $country");
-
-    return parts.isNotEmpty ? parts.join("، ") : "لا يوجد عنوان متاح لهذا الموقع";
-  }
-
-
-
-
-
-  void _showLocationDialog(LatLng latLng, address) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text("الموقع المحدد"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(address),
-            SizedBox(height: 10),
-            Text(
-              "الإحداثيات: ${latLng.latitude.toStringAsFixed(4)}, ${latLng.longitude.toStringAsFixed(4)}",
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            child: Text("إلغاء"),
-            onPressed: () => Navigator.pop(context),
-          ),
-          TextButton(
-            child: Text("تأكيد"),
-            onPressed: () {
-              Navigator.pop(context); // Close dialog
-              Navigator.pop(context, {
-                'coordinates': latLng,
-                'address': address,
-              });
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("حدد موقعك على الخريطة"),
+        title: Text(widget.isSelectMode ? "Select location".tr : "Item location".tr),
         actions: [
-          if (_selectedLocation != null)
+          if (widget.isSelectMode && _selectedLocation != null)
             IconButton(
               icon: Icon(Icons.check),
               onPressed: () {
@@ -199,45 +266,81 @@ class _MapPageState extends State<MapPage> {
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: damascusCenter,
-              initialZoom: 13.0,
-              onTap: (tapPosition, latLng) => _handleTap(latLng),
+              initialCenter: widget.initialLocation ?? damascusCenter,
+              initialZoom: 15.0,
+              onTap: widget.isSelectMode
+                  ? (tapPosition, latLng) => _handleTap(latLng)
+                  : null,
+              onMapReady: () {
+                if (widget.initialLocation != null) {
+                  _mapController.move(widget.initialLocation!, 15.0);
+                }
+              },
             ),
             children: [
               TileLayer(
-                urlTemplate:
-                'https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key=AwmPkDyFlYJDo7WwWdxk',
+                urlTemplate: 'https://api.maptiler.com/maps/streets/{z}/{x}/{y}.png?key=MTmanIhapnF5Guj9lvvK',
                 userAgentPackageName: 'com.example.app',
+
               ),
               MarkerLayer(markers: _markers),
             ],
           ),
 
+          if (widget.isSelectMode)
+            Positioned(
+              top: 10,
+              left: 10,
+              right: 10,
+              child: Card(
+                elevation: 8,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Search for location...'.tr,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12),
+                          border: InputBorder.none,
+                        ),
+                        onSubmitted: (_) => _searchLocation(),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.search),
+                      onPressed: _searchLocation,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
           Positioned(
-            top: 10,
-            left: 10,
-            right: 10,
+            bottom: 20,
+            left: 20,
+            right: 20,
             child: Card(
               elevation: 8,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      decoration: InputDecoration(
-                        hintText: 'ابحث عن موقع...',
-                        contentPadding: EdgeInsets.symmetric(horizontal: 12),
-                        border: InputBorder.none,
-                      ),
-                      onSubmitted: (_) => _searchLocation(),
+              child: Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Location:".tr,
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.search),
-                    onPressed: _searchLocation,
-                  ),
-                ],
+                    SizedBox(height: 5),
+                    Text(_selectedAddress),
+                    if (_selectedLocation != null)
+                      Text(
+                        "Coordinates: ${_selectedLocation!.latitude.toStringAsFixed(6)}, ${_selectedLocation!.longitude.toStringAsFixed(6)}",
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -248,7 +351,9 @@ class _MapPageState extends State<MapPage> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+
+      floatingActionButton: widget.isSelectMode
+          ? FloatingActionButton(
         child: Icon(Icons.my_location),
         onPressed: () {
           if (_selectedLocation != null) {
@@ -257,7 +362,8 @@ class _MapPageState extends State<MapPage> {
             _mapController.move(damascusCenter, 13.0);
           }
         },
-      ),
+      )
+          : null,
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:real_estate/welcome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'Fvourite/DataController.dart';
+import 'Fvourite/favourit_Manager.dart';
 import 'Locale/Locale.dart';
 import 'Locale/Locale_Controller.dart';
 import 'package:real_estate/Theme/ThemeController.dart';
@@ -45,6 +46,7 @@ void main() async {
   sharedpref = await SharedPreferences.getInstance(); //sharedpreferences
   Get.put(ThemeController());
   Get.put(DataController())..loadData();
+  Get.put(FavoriteManager());
 
   runApp(MyApp());
 }
@@ -141,8 +143,7 @@ class _SplashScreenState extends State<SplashScreen> {
         if (response.statusCode == 200) {
           final jsonResponse = json.decode(response.body);
           final token = jsonResponse['token'];
-          await Token.storeToken(token); // تخزين الـ token الجديد
-
+          await Token.storeToken(token);
           final userInfo = await AuthService().getUserInfo(token);
           if (userInfo != null) {
             if (userInfo['type'] == 'owner') {

@@ -43,7 +43,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _loadSavedPassword() async {
-    // جلب كلمة المرور المحفوظة عند تسجيل الدخول
     _savedPasswordHash = await _storage.read(key: 'user_password_hash');
   }
 
@@ -53,7 +52,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       return;
     }
 
-    // في الواقع يجب مقارنة الهاش وليس النص مباشرة
     if (_currentPasswordController.text == _savedPasswordHash) {
       setState(() => _isPasswordVerified = true);
       Get.snackbar("Success", "Password verified");
@@ -83,7 +81,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
       var request = http.Request(
           'POST',
-          Uri.parse('http://10.0.2.2:8000/api/profile/edit')
+          Uri.parse('${Token.baseUrl1}/api/profile/edit')
       );
 
       request.body = json.encode({
@@ -99,7 +97,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
       http.StreamedResponse response = await request.send();
 
       if (response.statusCode == 200) {
-        // إذا تم تغيير كلمة المرور، نقوم بتحديث الهاش المحفوظ
         if (_newPasswordController.text.isNotEmpty) {
           await _storage.write(
             key: 'user_password_hash',
@@ -162,7 +159,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        "Edit Profile",
+                        "Edit Profile".tr,
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
@@ -179,14 +176,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       SizedBox(height: 24),
                       _buildGlassInputField(
                         controller: _nameController,
-                        label: "Name",
+                        label: "Name".tr,
                         icon: Icons.person,
                         readOnly: true,
                       ),
                       SizedBox(height: 16),
                       _buildGlassInputField(
                         controller: _phoneController,
-                        label: "Phone",
+                        label: "Phone".tr,
                         icon: Icons.phone,
                         keyboardType: TextInputType.phone,
                       ),
@@ -201,7 +198,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         SizedBox(height: 16),
                         ElevatedButton(
                           onPressed: _verifyCurrentPassword,
-                          child: Text("Verify Password"),
+                          child: Text("Verify Password".tr,style: TextStyle(color: Colors.deepOrangeAccent),),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.white.withOpacity(0.3),
                             padding: EdgeInsets.symmetric(horizontal: 40, vertical: 12),
@@ -211,12 +208,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         SizedBox(height: 16),
                         _buildGlassPasswordField(
                           controller: _newPasswordController,
-                          label: "New Password",
+                          label: "New Password".tr,
                         ),
                         SizedBox(height: 16),
                         _buildGlassPasswordField(
                           controller: _confirmPasswordController,
-                          label: "Confirm Password",
+                          label: "Confirm Password".tr,
                         ),
                         SizedBox(height: 28),
                         ElevatedButton(
@@ -240,9 +237,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                             strokeWidth: 2,
                           )
                               : Text(
-                            "Save Changes",
+                            "Save Changes".tr,
                             style: TextStyle(
-                              color: Colors.white,
+                              color:Colors.deepOrangeAccent,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               shadows: [
